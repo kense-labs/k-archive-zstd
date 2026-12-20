@@ -31,5 +31,10 @@ fn main() {
         if status == 0 { assert(result[..] == rows[..]); }
         else { assert(result.len == 0 && records.len == 0); }
     }
+    var ctx = archive_zstd::Context { .. };
+    assert(archive_zstd::distance(ctx, 3, 1) == 8 && archive_zstd::distance(ctx, 3, 0) == 7);
+    var d_out = str(""); var d_f: archive_zstd::Frame[>..] = []; var d_p = 0;
+    assert(archive_zstd::decompress_block("\x28\xb5\x2f\xfd\x00\x00\x3d\x00\x00\x22\xc0\x00\x80\x10\x05\x00", 16, 1, d_out, d_f, d_p) == 0 && d_out.len == 2);
+    assert(archive_zstd::decompress_block("\x28\xb5\x2f\xfd\x00\x00\x55\x01\x00\x22\x80\x09\x25\x10\x3f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00", 16, 1, d_out, d_f, d_p) == 4);
     assert(out.len == total + 1 && frames.len == 2); check(mixed, rows); print("E2E OK");
 }
