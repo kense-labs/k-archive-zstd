@@ -24,4 +24,9 @@ fn main() {
         let ok = if valid { buf[..] == want[..] && entries.len == 1 && off == src.len } else { buf.len == 0 && entries.len == 0 && off <= src.len };
         law(k, valid, rc == 0, ok); k += 1;
     } }
+    var zbuf = str("");
+    let c_rc = archive_zstd::compress_raw("hello zstd!", true, zbuf);
+    var zdec = str("");
+    let d_rc = archive_zstd::decompress(zbuf, 64, zdec);
+    law(k, true, c_rc == 0 && d_rc == 0 && archive_zstd::is_zstd(zbuf) && !archive_zstd::is_zstd("no"), zdec[..] == "hello zstd!");
 }

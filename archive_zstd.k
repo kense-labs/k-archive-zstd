@@ -74,18 +74,34 @@ fn frame(s: const u8[:], p: i64&, limit: i64, buf: u8[>..]&, window: i64&, check
         if expected > limit { return 2; } if single { window = expected; }
     }
     var cap = 131072; if window < cap { cap = window; };
-    var c = Context { ll: entropy::Table { .. }, ml: entropy::Table { .. }, of: entropy::Table { .. }, h: entropy::Huff { .. }, .. };
+    // Fast path for raw/RLE-only frames: avoid zero-initializing entropy tables until needed.
+    var need_ctx = false;
     loop {
         if s.len - p < 3 { return 3; } let header = entropy::little(s, p, 3); p += 3; let kind = (header >> 1) & 3; let size = header >> 3;
         if kind == 3 || size > cap { return 3; } let bytes = if kind == 1 { 1 } else { size };
         if bytes > s.len - p { return 3; }
         if kind == 2 {
-            let start = buf.len; let rc = compressed(s[p..p + bytes], c, window, limit, buf); if rc != 0 { return rc; } if buf.len - start > cap { return 3; }
+            p -= 3; need_ctx = true; break;
         } else {
             if size > limit - buf.len { return 2; }
             if kind == 0 { buf.append(s[p..p + size]); } else { for i in size { buf.push(s[p]); } }
         }
         p += bytes; if (header & 1) != 0 { break; }
+    }
+    if need_ctx {
+        var c = Context { ll: entropy::Table { .. }, ml: entropy::Table { .. }, of: entropy::Table { .. }, h: entropy::Huff { .. }, .. };
+        loop {
+            if s.len - p < 3 { return 3; } let header = entropy::little(s, p, 3); p += 3; let kind = (header >> 1) & 3; let size = header >> 3;
+            if kind == 3 || size > cap { return 3; } let bytes = if kind == 1 { 1 } else { size };
+            if bytes > s.len - p { return 3; }
+            if kind == 2 {
+                let start = buf.len; let rc = compressed(s[p..p + bytes], c, window, limit, buf); if rc != 0 { return rc; } if buf.len - start > cap { return 3; }
+            } else {
+                if size > limit - buf.len { return 2; }
+                if kind == 0 { buf.append(s[p..p + size]); } else { for i in size { buf.push(s[p]); } }
+            }
+            p += bytes; if (header & 1) != 0 { break; }
+        }
     }
     if expected >= 0 && buf.len != expected { return 7; }
     if checked { if s.len - p < 4 || entropy::little(s, p, 4) != checksum::low32(buf) { return 6; } p += 4; }
@@ -107,7 +123,92 @@ fn decompress_block(s: const u8[:], limit: i64, max_frames: i64, out: u8[>..]&, 
     out.append(all); frames.append(pending); return 0;
 }
 fn decompress_named(name: const u8[:], s: const u8[:], limit: i64, max_frames: i64, out: u8[>..]&, frames: Frame[>..]&, p: i64&) -> i64 {
-    p = 0; if name.len == 0 || contains(name, 0) || contains(name, 92) || contains(name, 58) { return 9; }
-    for part in split(name, 47) { if part.len == 0 || part == "." || part == ".." { return 9; } }
+    p = 0;
+    let n = name.len;
+    if n == 0 || name[0] == '/' || name[n - 1] == '/' { return 9; }
+    var slen = 0; var dots = 0;
+    for i in n {
+        let c = name[i];
+        if c == 0 || c == 92 || c == 58 { return 9; }
+        if c == '/' {
+            if slen == 0 || (dots == slen && slen <= 2) { return 9; }
+            slen = 0; dots = 0;
+        } else {
+            slen += 1; if c == '.' { dots += 1; }
+        }
+    }
+    if dots == slen && slen <= 2 { return 9; }
     return decompress_block(s, limit, max_frames, out, frames, p);
+}
+
+inline fn is_zstd(s: const u8[:]) -> bool {
+    if s.len < 4 { return false; }
+    let magic = entropy::little(s, 0, 4);
+    return magic == 0xfd2fb528 || (magic >= 0x184d2a50 && magic <= 0x184d2a5f);
+}
+
+fn decompress(s: const u8[:], limit: i64, out: u8[>..]&) -> i64 {
+    var frames: Frame[>..] = [];
+    var p = 0;
+    return decompress_block(s, limit, 1024, out, frames, p);
+}
+
+inline fn push_le32(out: u8[>..]&, v: i64) {
+    out.push((v & 255) as u8);
+    out.push(((v >> 8) & 255) as u8);
+    out.push(((v >> 16) & 255) as u8);
+    out.push(((v >> 24) & 255) as u8);
+}
+
+fn compress_raw(data: const u8[:], check: bool, out: u8[>..]&) -> i64 {
+    out.clear();
+    // Magic 0xfd2fb528
+    out.push(0x28); out.push(0xb5); out.push(0x2f); out.push(0xfd);
+    let n = data.len;
+    let chk: u8 = if check { 4 } else { 0 };
+    if n < 256 {
+        out.push(32 | chk); // single-segment, 1-byte FCS
+        out.push(n as u8);
+    } else if n < 65792 {
+        out.push(64 | 32 | chk); // single-segment, 2-byte FCS (+256)
+        let v = n - 256;
+        out.push((v & 255) as u8); out.push(((v >> 8) & 255) as u8);
+    } else {
+        out.push(128 | 32 | chk); // single-segment, 4-byte FCS
+        push_le32(out, n);
+    }
+    var pos = 0;
+    if n == 0 {
+        // Single empty raw block, last=1
+        out.push(1); out.push(0); out.push(0);
+    } else {
+        while pos < n {
+            var chunk = n - pos;
+            if chunk > 131072 { chunk = 131072; }
+            let last = if pos + chunk >= n { 1 } else { 0 };
+            // Check if chunk is all identical bytes -> RLE block (kind=1)
+            let first = data[pos];
+            var all_same = chunk >= 4;
+            if all_same {
+                for i in 1..chunk {
+                    if data[pos + i] != first { all_same = false; break; }
+                }
+            }
+            let kind = if all_same { 1 } else { 0 };
+            let hdr = (chunk << 3) | (kind << 1) | last;
+            out.push((hdr & 255) as u8);
+            out.push(((hdr >> 8) & 255) as u8);
+            out.push(((hdr >> 16) & 255) as u8);
+            if all_same {
+                out.push(first);
+            } else {
+                out.append(data[pos..pos + chunk]);
+            }
+            pos += chunk;
+        }
+    }
+    if check {
+        push_le32(out, checksum::low32(data));
+    }
+    return 0;
 }

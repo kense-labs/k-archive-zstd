@@ -2,6 +2,16 @@
 
 All notable changes to `k-archive-zstd` follow [SemVer 2.0.0](https://semver.org/) and the K ecosystem versioning policy.
 
+## [0.3.0] - 2026-12-22
+
+### Added
+- Added `is_zstd`, `compress_raw`, and `decompress` for Zstandard frame detection, raw/RLE frame encoding, and one-shot decompression.
+- Added E2E and verification model coverage for the new APIs.
+
+### Changed
+- Added a fast path in `frame` to skip entropy `Context` table initialization for raw/RLE-only frames.
+- Replaced `split()` in `decompress_named` with a single-pass zero-allocation path validator.
+
 ## [0.2.2] - 2026-12-21
 
 ### Performance & Verification

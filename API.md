@@ -13,3 +13,9 @@ zstd_diagnostic(error) -> Diagnostic
 | 成功 | 返回数据块与元信息，可按[验收用例](ACCEPTANCE.md)复核 |
 | 失败 | 保留错误分类和出错上下文。损坏数据或超过额度时停止 |
 | 生命周期 | 调用方持有输入。跨调用保存的数据须显式复制或转移所有权 |
+
+## 扩展接口
+
+- `is_zstd(s) -> bool`：检查缓冲区是否以 Zstandard 帧魔数或可跳过帧魔数开头。
+- `compress_raw(data, check, out) -> i64`：将输入编码为单段 Zstandard 帧（自动选择原始块或 RLE 块，可选 XXH64 低 32 位校验和）。
+- `decompress(s, limit, out) -> i64`：一次性解压 Zstandard 帧到 `out` 的便捷封装。
