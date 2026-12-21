@@ -4,7 +4,7 @@ import std;
 struct Cell { symbol: i64 = 0, width: i64 = 0, base: i64 = 0 }
 struct Table { log: i64 = -1, cells: Cell[512] = [default<Cell>(); 512] }
 struct Huff { log: i64 = 0, code: i64[2048] = [0; 2048] }
-fn little(s: const u8[:], p: i64, n: i64) -> i64 {
+inline fn little(s: const u8[:], p: i64, n: i64) -> i64 {
     var v = 0; for i in n { v |= (s[p + i] as i64) << (8 * i); } return v;
 }
 fn high(v: i64) -> i64 { var x = v; var k = -1; while x > 0 { k += 1; x >>= 1; } return k; }
@@ -12,8 +12,8 @@ fn get(s: const u8[:], bit: i64, n: i64) -> i64 {
     if n == 0 { return 0; }
     return (little(s, bit / 8, (bit % 8 + n + 7) / 8) >> (bit % 8)) & ((1 << n) - 1);
 }
-fn reverse(s: const u8[:]) -> i64 { if s.len == 0 || s[s.len - 1] == 0 { return -1; } return (s.len - 1) * 8 + high(s[s.len - 1]); }
-fn pull(s: const u8[:], pos: i64&, n: i64) -> i64 {
+inline fn reverse(s: const u8[:]) -> i64 { if s.len == 0 || s[s.len - 1] == 0 { return -1; } return (s.len - 1) * 8 + high(s[s.len - 1]); }
+inline fn pull(s: const u8[:], pos: i64&, n: i64) -> i64 {
     if pos < n { pos = -1; return 0; } pos -= n; return get(s, pos, n);
 }
 fn build(norm: const i64[:], log: i64, t: Table&) -> bool {

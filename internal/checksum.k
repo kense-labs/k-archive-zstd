@@ -7,7 +7,7 @@ let P4: u64 = 0x85ebca77c2b2ae63;
 let P5: u64 = 0x27d4eb2f165667c5;
 fn load(s: const u8[:], p: i64, n: i64) -> u64 { var x: u64 = 0; for j in n { x |= (s[p + j] as u64) << (8 * j); } return x; }
 fn mix(v: u64, x: u64) -> u64 { return rotl(v + x * P2, 31) * P1; }
-fn low32(s: const u8[:]) -> i64 {
+inline fn low32(s: const u8[:]) -> i64 {
     var h = P5; var p = 0;
     if s.len >= 32 {
         var lanes: u64[4] = [0x60ea27eeadc0b5d6, P2, 0, 0x61c8864e7a143579];

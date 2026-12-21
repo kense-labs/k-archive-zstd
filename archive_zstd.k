@@ -4,20 +4,20 @@ import .internal.entropy;
 import .internal.checksum;
 struct Context { ll: entropy::Table, ml: entropy::Table, of: entropy::Table, h: entropy::Huff, rep: i64[3] = [1, 4, 8] }
 struct Frame { start: i64, stop: i64, first: i64, after: i64, window: i64, checked: bool }
-fn zstd_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "invalid header"; } if rc == 2 { return "output limit"; } if rc == 3 { return "corrupt block"; } if rc == 4 { return "invalid entropy stream"; } if rc == 5 { return "invalid distance"; } if rc == 6 { return "checksum mismatch"; } if rc == 7 { return "content size mismatch"; } if rc == 8 { return "dictionary required"; } if rc == 9 { return "unsafe path"; } return "frame limit"; }
-fn literal_len(s: const u8[:], pos: i64&, code: i64) -> i64 {
+inline fn zstd_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "invalid header"; } if rc == 2 { return "output limit"; } if rc == 3 { return "corrupt block"; } if rc == 4 { return "invalid entropy stream"; } if rc == 5 { return "invalid distance"; } if rc == 6 { return "checksum mismatch"; } if rc == 7 { return "content size mismatch"; } if rc == 8 { return "dictionary required"; } if rc == 9 { return "unsafe path"; } return "frame limit"; }
+inline fn literal_len(s: const u8[:], pos: i64&, code: i64) -> i64 {
     if code < 16 { return code; }
     let base = [16, 18, 20, 22, 24, 28, 32, 40, 48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536];
     let bits = [1, 1, 1, 1, 2, 2, 3, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
     return base[code - 16] + entropy::pull(s, pos, bits[code - 16]);
 }
-fn match_len(s: const u8[:], pos: i64&, code: i64) -> i64 {
+inline fn match_len(s: const u8[:], pos: i64&, code: i64) -> i64 {
     if code < 32 { return code + 3; }
     let base = [35, 37, 39, 41, 43, 47, 51, 59, 67, 83, 99, 131, 259, 515, 1027, 2051, 4099, 8195, 16387, 32771, 65539];
     let bits = [1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
     return base[code - 32] + entropy::pull(s, pos, bits[code - 32]);
 }
-fn distance(c: Context&, value: i64, ll: i64) -> i64 {
+inline fn distance(c: Context&, value: i64, ll: i64) -> i64 {
     var d = value - 3;
     if value <= 3 {
         let repeat = value + (if ll == 0 { 1 } else { 0 });
