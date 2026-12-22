@@ -1,19 +1,19 @@
 # 有限域契约验证
 
-- 实现提交 `d29db327fc6dd187322d5cdf5096d044ecea909a`，工具 `k v0.8.5 (runtime 05df1a2ae2ee)`
+- 实现提交 `3447a7539208cee2d88a12244ec80ae8d77193ab`，工具 `k v0.8.5 (runtime 05df1a2ae2ee)`
 - [端到端程序](../tests/e2e.k) 通过。验证范围为按 https://www.rfc-editor.org/rfc/rfc8878 读取普通、拼接和可跳过帧，支持原始、RLE、FSE 序列、Huffman 字面量、重复距离、帧长度及校验和。返回输出范围和窗口大小，限制输出与帧数。具名接口拒绝目录越界。不加载字典或写文件，使用内存缓冲，未穷举所有熵表或错误编码。
-- [独立判据及枚举](model.k) 生成 456 个观察值，期望为真的有 76 个，为假的有 380 个。
+- [独立判据及枚举](model.k) 生成 457 个观察值，期望为真的有 77 个，为假的有 380 个。
 - 输入边界为原始、RLE、保留块类型搭配 0–7 字节及预算和声明长度变异。另按系统 zstd 的固定压缩帧逐字节翻转与三档限额交叉核对。端到端用 zstd 级别 1、3、15 的空文件、256 KiB 重复内容、多行文本，覆盖串联、可跳过帧、截断、校验损坏及逐字节扰动。
-- 契约文件 SHA-256 为 `888e27df37421b81d8c028e159f69bc2689557db3c50bdea55a0ff39e656228e`。
+- 契约文件 SHA-256 为 `3fd007c44b45db800486edc8ff03bb619ba2f96db2091a635b2e54013d53ebe6`。
 
 ## 结果
 
 ```text
-states: 911 generated, 456 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=455 Evaluate=455
-VERDICT: PASS
 states: 913 generated, 457 distinct, 0 left on queue, depth 2
 actions (times enabled): Done=456 Evaluate=456
+VERDICT: PASS
+states: 915 generated, 458 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=457 Evaluate=457
 VERDICT: PASS
 ```
 
